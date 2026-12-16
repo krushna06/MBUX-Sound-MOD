@@ -491,6 +491,7 @@ public class SoundDriveScript : Script
                     "/" + engine.TargetGainDb.ToString("0.0") + "dB" +
                     " sens=" + engine.SensitivityDbApplied.ToString("0.0") +
                     " accel=" + engine.AccelBoostDbApplied.ToString("0.0") +
+                    " drive=" + engine.DriveGainDbApplied.ToString("0.0") +
                     " brake=" + engine.BrakeDuckDbApplied.ToString("0.0") +
                     " tilt=" + music.Params.SideTilt.ToString("0.00") +
                     " env=" + music.Params.EngineTexture.ToString("0.00") + "/" +

@@ -93,16 +93,19 @@ namespace GTASoundDrive
         public double IntensityRiseSec = 0.4;
         public double IntensityFallSec = 2.0;
         public double CalmTrimDb = 2.5;
-        public double SpeedDriveDb = 2.0;                                                  
+        public double SpeedDriveDb = 4.5;                                                  
         public double SensitivityDb = 3.0;                                                                        
-        public double AccelResponseDb = 6.0;                                                         
-        public double AccelAttackSec = 0.20;
-        public double AccelReleaseSec = 1.6;
-        public double BrakeDuckMaxDb = 6.0;
-        public double BrakeDuckAttackSec = 0.18;
-        public double BrakeDuckReleaseSec = 1.1;
-        public double GainRiseDbPerSec = 5.0;
-        public double GainFallDbPerSec = 1.2;
+        public double AccelResponseDb = 8.0;                                                         
+        public double AccelAttackSec = 0.12;
+        public double AccelReleaseSec = 1.2;
+        public double DriveMaxDb = 10.0;
+        public double DriveAttackSec = 0.08;
+        public double DriveReleaseSec = 0.55;
+        public double BrakeDuckMaxDb = 10.0;
+        public double BrakeDuckAttackSec = 0.07;
+        public double BrakeDuckReleaseSec = 0.65;
+        public double GainRiseDbPerSec = 10.0;
+        public double GainFallDbPerSec = 3.0;
         public double CutoffClosedHz = 2200.0;
         public double CutoffOpenHz = 12000.0;                                         
                                                      
@@ -111,13 +114,14 @@ namespace GTASoundDrive
         public double Intensity, NoiseLow, NoiseMid, NoiseHigh, BoostMid;
         public double MusicLoudnessDb, TargetLoudnessDb;
         public double TargetGainDb, SensitivityDbApplied, BrakeDuckDbApplied, AccelBoostDbApplied;
+        public double DriveGainDbApplied, TargetDriveGainDb, TargetBrakeDuckDb;
         public double IsoLowDb, IsoMidDb, IsoHighDb;
         public double MeasuredLowDb, MeasuredMidDb, MeasuredHighDb;
         public double GameDuckLowDb, GameDuckMidDb, GameDuckHighDb;
 
         private double rpmS, thrS;
         private double gameDuckLowS, gameDuckMidS, gameDuckHighS;
-        private double brakeDuckS, accelBoostS;
+        private double brakeDuckS, accelBoostS, driveGainS;
         private int lastBeatIndex = -1;
         private double beatPulse, lastMusicTime;
         private double gainDbState = 20 * Math.Log10(0.60);
@@ -179,6 +183,8 @@ namespace GTASoundDrive
             gameDuckLowS = gameDuckMidS = gameDuckHighS = 0;
             brakeDuckS = 0; BrakeDuckDbApplied = 0;
             accelBoostS = 0; AccelBoostDbApplied = 0;
+            driveGainS = 0; DriveGainDbApplied = 0;
+            TargetDriveGainDb = 0; TargetBrakeDuckDb = 0;
             GameDuckLowDb = GameDuckMidDb = GameDuckHighDb = 0;
             lastBeatIndex = -1; beatPulse = 0; lastMusicTime = 0;
             haveBody = false; wasAir = false;
@@ -205,6 +211,7 @@ namespace GTASoundDrive
                 p.EngineTexture = 0; p.RoadTexture = 0; p.WindTexture = 0; p.EngineHz = 60;
                 p.DrumsGain = 1; p.BassGain = 1; p.MusicGain = 1; p.VocalsGain = 1; p.FullGain = 1;
                 p.ReverbMix = 0; p.Crossfeed = 0; p.DuckDb = 0;
+                p.DriveGainDb = 0; p.BrakeDuckDb = 0;
                 p.CompRatio = 1.0f; p.CompThresholdDb = -6f;
                 IsoLowDb = IsoMidDb = IsoHighDb = 0;
                 MeasuredLowDb = MeasuredMidDb = MeasuredHighDb = -120;
@@ -212,6 +219,8 @@ namespace GTASoundDrive
                 gameDuckLowS = gameDuckMidS = gameDuckHighS = 0;
                 brakeDuckS = 0; BrakeDuckDbApplied = 0;
                 accelBoostS = 0; AccelBoostDbApplied = 0;
+                driveGainS = 0; DriveGainDbApplied = 0;
+                TargetDriveGainDb = 0; TargetBrakeDuckDb = 0;
                 lastBeatIndex = -1; beatPulse = 0; lastMusicTime = 0;
                 return;
             }
@@ -408,14 +417,21 @@ namespace GTASoundDrive
             double brakeDuckTarget = BrakeDuckMaxDb * brakeAmount;
             brakeDuckS = Slew(brakeDuckS, brakeDuckTarget, dt, BrakeDuckAttackSec, BrakeDuckReleaseSec);
             BrakeDuckDbApplied = brakeDuckS;
+            TargetBrakeDuckDb = brakeDuckTarget;
 
+                                                                                         
                                                                                         
-                                                                                       
             double accelRaw = Math.Max(Clamp01(Math.Max(0, t.AccelLongG) / 0.45),
                                        0.55 * Clamp01(t.Throttle)) * gate;
             accelBoostS = Slew(accelBoostS, AccelResponseDb * accelRaw, dt,
                                AccelAttackSec, AccelReleaseSec);
             AccelBoostDbApplied = accelBoostS;
+
+            double speedLift = SpeedDriveDb * Clamp01(t.SpeedMs / 45.0) * gate;
+            double driveTarget = Clamp(speedLift + accelBoostS, 0, DriveMaxDb);
+            driveGainS = Slew(driveGainS, driveTarget, dt, DriveAttackSec, DriveReleaseSec);
+            DriveGainDbApplied = driveGainS;
+            TargetDriveGainDb = driveTarget;
 
             double muffle = Math.Max(Math.Max(impact, landing * 0.6),
                                      Math.Max(airFactor * 0.5, brake * 0.35));
@@ -555,8 +571,7 @@ namespace GTASoundDrive
             double targetGain =
                 20 * Math.Log10(BaseVolume) +
                 0.65 * curMid +
-                SpeedDriveDb * Clamp01(t.SpeedMs / 50.0) +
-                detailDb + calmTrim + duckDb + loudNorm + accelBoostS;
+                detailDb + calmTrim + duckDb + loudNorm;
             targetGain = Clamp(targetGain, -18.0, 3.0);
 
                                                                                           
@@ -628,7 +643,9 @@ namespace GTASoundDrive
 
                                                                                     
                                                                                          
-            p.DuckDb = (float)(-Clamp(0.45 * gameDuckMidS + 2.0 * trafficPulse + brakeDuckS, 0, 10.0));
+            p.DuckDb = (float)(-Clamp(0.45 * gameDuckMidS + 2.0 * trafficPulse, 0, 10.0));
+            p.DriveGainDb = (float)driveGainS;
+            p.BrakeDuckDb = (float)(-brakeDuckS);
 
             Intensity = inten; NoiseLow = nLow; NoiseMid = nMid; NoiseHigh = nHigh;
             BoostMid = curMid;

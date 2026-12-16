@@ -35,9 +35,11 @@ namespace GTASoundDrive.Audio
         public volatile float ReverbMix = 0f;                     
         public volatile float Crossfeed = 0f;                          
         public volatile float DuckDb = 0f;                                    
+        public volatile float DriveGainDb = 0f;
+        public volatile float BrakeDuckDb = 0f;
 
-                          
-        public volatile float SideTilt = 0f;                                               
+                           
+        public volatile float SideTilt = 0f;
         public volatile float PassPulse = 0f;                                       
         public volatile float EngineTexture = 0f;                            
         public volatile float RoadTexture = 0f;                           

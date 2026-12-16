@@ -226,6 +226,7 @@ namespace GTASoundDrive.Audio
         private bool init;
         private double gainDbS, lowS, highS, widthS, logCutS, fadeS;
         private double duckDbS, reverbMixS, crossfeedS;
+        private double driveGainDbS, brakeDuckDbS;
         private double lowApplied = 1e9, highApplied = 1e9, cutApplied = 1e9, midApplied = 1e9;
         private readonly double[] bandEqApplied = { 1e9, 1e9, 1e9, 1e9, 1e9, 1e9 };
         private double lastGain;
@@ -425,6 +426,8 @@ namespace GTASoundDrive.Audio
             double tw = p.Width;
             double tf = Clamp(p.Fade, 0, 1) * Clamp(p.SystemFade, 0, 1);
             double tduck = p.DuckDb;
+            double tdrive = Clamp(p.DriveGainDb, 0, 12);
+            double tbrake = Clamp(p.BrakeDuckDb, -14, 0);
             double trev = Math.Max(0, Math.Min(0.35, p.ReverbMix));
             double tcf = Math.Max(0, Math.Min(0.45, p.Crossfeed));
             double ttilt = Clamp(p.SideTilt, -1, 1);
@@ -445,10 +448,11 @@ namespace GTASoundDrive.Audio
             {
                 gainDbS = tg; lowS = tl; highS = th; logCutS = tc; widthS = tw; fadeS = tf;
                 duckDbS = tduck; reverbMixS = trev; crossfeedS = tcf;
+                driveGainDbS = tdrive; brakeDuckDbS = tbrake;
                 sideTiltS = ttilt; passS = tpass;
                 engineTexS = teng; roadTexS = troad; windTexS = twind; engineHzS = thz;
                 gDrums = td; gBass = tb; gMusic = tm; gVocals = tv; gFull = tfull;
-                lastGain = Db2Lin(gainDbS) * fadeS * fadeS;
+                lastGain = Db2Lin(gainDbS + duckDbS + driveGainDbS + brakeDuckDbS) * fadeS * fadeS;
                 init = true;
             }
             else
@@ -460,6 +464,10 @@ namespace GTASoundDrive.Audio
                 widthS += (tw - widthS) * a;
                 fadeS += (tf - fadeS) * af;
                 duckDbS += (tduck - duckDbS) * a;
+                driveGainDbS += (tdrive - driveGainDbS) *
+                    (1 - Math.Exp(-dt / (tdrive > driveGainDbS ? 0.10 : 0.70)));
+                brakeDuckDbS += (tbrake - brakeDuckDbS) *
+                    (1 - Math.Exp(-dt / (tbrake < brakeDuckDbS ? 0.07 : 0.55)));
                 reverbMixS += (trev - reverbMixS) * a;
                 crossfeedS += (tcf - crossfeedS) * a;
                 sideTiltS += (ttilt - sideTiltS) * a;
@@ -529,7 +537,7 @@ namespace GTASoundDrive.Audio
             }
 
             double fadeAmp = fadeS < 0.003 ? 0 : fadeS * fadeS;
-            double totalGainDb = gainDbS + duckDbS;
+            double totalGainDb = gainDbS + duckDbS + driveGainDbS + brakeDuckDbS;
             double g1 = Db2Lin(totalGainDb) * fadeAmp;
             double g0 = lastGain;
             double step = (g1 - g0) / frames;
