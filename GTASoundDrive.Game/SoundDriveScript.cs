@@ -9,7 +9,8 @@ using GTASoundDrive.Audio;
 
 public class SoundDriveScript : Script
 {
-    private const bool DisableGameRadio = true;
+    private const int RadioOffIndex = 255;
+    private const int SelfRadioIndex = 17;
 
     private static string ResolveMusicFolder()
     {
@@ -50,6 +51,9 @@ public class SoundDriveScript : Script
     private bool convertibleOpen;
     private int lastRescan;
     private string lastPrep = "";
+    private int lastRadioRestore;
+    private bool radioActive;
+    private int radioStationIndex = RadioOffIndex;
 
     public SoundDriveScript()
     {
@@ -62,7 +66,7 @@ public class SoundDriveScript : Script
             KeyDown += OnKeyDown;
             Aborted += OnAborted;
             Screen.ShowSubtitle("SOUND DRIVE: " + music.TrackCount +
-                " tracks. N=next  B=bypass  F7/F8=calibrate  F9=debug", 5000);
+                " tracks. Q=radio  N=next  B=bypass  F7/F8=calibrate  F9=debug", 5000);
         }
         catch (Exception ex)
         {
@@ -136,23 +140,43 @@ public class SoundDriveScript : Script
             engine.Reset();
             prevGear = -1;
             gearShiftTimer = 0;
-            if (DisableGameRadio)
-            {
-                Function.Call(Hash.SET_VEHICLE_RADIO_ENABLED, car, false);
-                Function.Call(Hash.SET_USER_RADIO_CONTROL_ENABLED, false);
-                                                                                                     
-                try { Function.Call(Hash.SET_AUDIO_FLAG, "DisableRadioStation", 1); } catch { }
-            }
+            RestoreRadio(car);
+            lastRadioRestore = Environment.TickCount;
         }
-
-                                                                                                    
-        if (DisableGameRadio)
+        else if (Environment.TickCount - lastRadioRestore > 5000)
         {
-            try { Function.Call(Hash.SET_RADIO_TO_STATION_NAME, "OFF"); } catch { }
+            lastRadioRestore = Environment.TickCount;
+            RestoreRadio(car);
         }
 
-        music.StartOrResume();
-        music.Params.Fade = 1f;
+        int station = RadioOffIndex;
+        try { station = Function.Call<int>(Hash.GET_PLAYER_RADIO_STATION_INDEX); } catch { }
+
+        bool radioOn = false;
+        try { radioOn = Function.Call<bool>(Hash.IS_VEHICLE_RADIO_ON, car); } catch { }
+        if (!radioOn)
+        {
+            try { radioOn = Function.Call<bool>(Hash.IS_PLAYER_VEH_RADIO_ENABLE); } catch { }
+        }
+        if (!radioOn) radioOn = station >= 0 && station != RadioOffIndex;
+
+        if (radioOn != radioActive)
+        {
+            radioActive = radioOn;
+            engine.Reset();
+        }
+        radioStationIndex = station;
+
+        if (radioActive)
+        {
+            music.Params.Fade = 0f;
+            music.Pause();
+        }
+        else
+        {
+            music.StartOrResume();
+            music.Params.Fade = 1f;
+        }
 
         double dt = Math.Min(Game.LastFrameTime, 0.1f);
         if (dt < 0.0005) dt = 0.016;
@@ -484,7 +508,11 @@ public class SoundDriveScript : Script
             {
                 debugTimer = 0;
                 Screen.ShowSubtitle(
-                    "I=" + engine.Intensity.ToString("0.00") +
+                    "src=" + (radioActive ? "RADIO" : "MBUX") +
+                    " st=" + (radioStationIndex == RadioOffIndex ? "off" :
+                              radioStationIndex == SelfRadioIndex ? "self" :
+                              radioStationIndex.ToString()) +
+                    " I=" + engine.Intensity.ToString("0.00") +
                     " gear=" + gear + " slip=" + wheelSlipMax.ToString("0.00") +
                     " boost=" + engine.BoostMid.ToString("0.0") +
                     " gain=" + music.Params.GainDb.ToString("0.0") +
@@ -506,6 +534,18 @@ public class SoundDriveScript : Script
                     " out=" + music.OutputMode +
                     " " + (bypass ? "BYPASS" : "ADAPTIVE"), 400);
             }
+        }
+    }
+
+    private static void RestoreRadio(Vehicle car)
+    {
+        try { Function.Call(Hash.SET_USER_RADIO_CONTROL_ENABLED, true); } catch { }
+        try { Function.Call(Hash.SET_AUDIO_FLAG, "FrontendRadioDisabled", 0); } catch { }
+        try { Function.Call(Hash.SET_AUDIO_FLAG, "DisableRadioStation", 0); } catch { }
+        try { Function.Call(Hash.SET_AUDIO_FLAG, "AllowRadioDuringSwitch", 1); } catch { }
+        if (car != null && car.Exists())
+        {
+            try { Function.Call(Hash.SET_VEHICLE_RADIO_ENABLED, car, true); } catch { }
         }
     }
 
@@ -561,8 +601,10 @@ public class SoundDriveScript : Script
 
     private void OnAborted(object sender, EventArgs e)
     {
-        try { Function.Call(Hash.SET_USER_RADIO_CONTROL_ENABLED, true); } catch { }
-        try { Function.Call(Hash.SET_AUDIO_FLAG, "DisableRadioStation", 0); } catch { }
+        Ped player = Game.Player.Character;
+        Vehicle car = (player != null && player.Exists() && player.IsInVehicle())
+            ? player.CurrentVehicle : null;
+        RestoreRadio(car);
         if (music != null) { music.Dispose(); music = null; }
     }
 }

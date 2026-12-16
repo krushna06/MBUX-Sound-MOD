@@ -50,12 +50,19 @@ Without those, quick frequency-band stems are generated in the background.
 
 ## Controls
 
+- `Q` - open the in-game radio wheel
 - `N` - next track
 - `B` - bypass adaptive processing
 - `F7` / `F8` - calibration down / up
 - `F9` - debug overlay
 
 The soundtrack pauses automatically in the ESC/pause menu and when GTA V loses focus.
+
+## Radio
+
+The GTA V radio wheel is left enabled. Selecting any radio station, including Self Radio, pauses the mod's own playlist so only one soundtrack plays. Switch the radio to `OFF` to resume MBUX tracks. If the music folder is empty, the mod stays idle and the in-game radio works normally.
+
+GTA V does not expose per-radio volume, EQ, or filter controls to mods. MBUX processing therefore applies to the tracks played by this mod; game radio audio is detected and handed off cleanly instead of being layered on top.
 
 ## Notes
 

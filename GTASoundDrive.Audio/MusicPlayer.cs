@@ -183,9 +183,6 @@ namespace GTASoundDrive.Audio
             tracks = new List<string>();
             RescanTracks();
 
-            if (tracks.Count == 0)
-                throw new Exception("No music files found. Drop .mp3/.wav files into " + musicFolder);
-
             Params = new DspParams();
             focusTimer = new Timer(FocusCheck, null, 150, 150);
         }
@@ -266,8 +263,7 @@ namespace GTASoundDrive.Audio
 
         public void StartOrResume()
         {
-                                                                                    
-                                                                     
+            if (tracks.Count == 0) return;
             if (!IsGameForeground()) return;
 
             if (outputDevice == null)
@@ -374,6 +370,7 @@ namespace GTASoundDrive.Audio
 
         public void SkipTrack()
         {
+            if (tracks.Count == 0) return;
             try { RescanTracks(); } catch { }
             if (processor != null) processor.RequestSkip();
         }
