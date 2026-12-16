@@ -39,12 +39,7 @@ namespace GTASoundDrive.Audio
         public volatile float BrakeDuckDb = 0f;
 
                            
-        public volatile float SideTilt = 0f;
-        public volatile float PassPulse = 0f;                                       
-        public volatile float EngineTexture = 0f;                            
-        public volatile float RoadTexture = 0f;                           
-        public volatile float WindTexture = 0f;                      
-        public volatile float EngineHz = 60f;                                       
+        public volatile float SideTilt = 0f;                                               
 
                                                                                                
         public volatile float SystemFade = 1f;

@@ -207,8 +207,7 @@ namespace GTASoundDrive
                 SensitivityDbApplied = 0;
                 p.LowShelfDb = 0; p.MidPeakDb = 0; p.HighShelfDb = 0;
                 p.LowpassHz = 20000; p.Width = 1;
-                p.SideTilt = 0; p.PassPulse = 0;
-                p.EngineTexture = 0; p.RoadTexture = 0; p.WindTexture = 0; p.EngineHz = 60;
+                p.SideTilt = 0;
                 p.DrumsGain = 1; p.BassGain = 1; p.MusicGain = 1; p.VocalsGain = 1; p.FullGain = 1;
                 p.ReverbMix = 0; p.Crossfeed = 0; p.DuckDb = 0;
                 p.DriveGainDb = 0; p.BrakeDuckDb = 0;
@@ -607,7 +606,6 @@ namespace GTASoundDrive
                                                  Math.Max(Math.Abs(t.SteerSignedDeg) / 35.0,
                                                           Math.Abs(t.AccelLatG) / 0.75)) * gate);
             p.SideTilt = (float)Clamp(turnSignal >= 0 ? turnAmount : -turnAmount, -1, 1);
-            p.PassPulse = (float)Clamp01(trafficPulse);
 
             p.DrumsGain = (float)drumsCur;
             p.BassGain = (float)bassCur;
@@ -631,18 +629,6 @@ namespace GTASoundDrive
                                                                      
             p.Crossfeed = (float)(headphones ? 0.12 : 0.05);
 
-                                                                                    
-                                                                          
-            p.EngineTexture = (float)Clamp01((0.20 + 0.50 * thrS + 0.35 * rpmS) *
-                                             (0.55 + 0.9 * cabin));
-            p.RoadTexture = (float)Clamp01((t.SpeedMs / 55.0 + 0.35 * t.WheelSlipMax) *
-                                           (0.55 + cabin) * (t.InAir ? 0.2 : 1.0));
-            p.WindTexture = (float)Clamp01(Smooth(t.SpeedMs, 12.0, 48.0) *
-                                           (t.IsConvertibleOpen ? 1.5 : 0.85) * (0.5 + cabin));
-            p.EngineHz = (float)(45 + 110 * rpmS + 25 * thrS);
-
-                                                                                    
-                                                                                         
             p.DuckDb = (float)(-Clamp(0.45 * gameDuckMidS + 2.0 * trafficPulse, 0, 10.0));
             p.DriveGainDb = (float)driveGainS;
             p.BrakeDuckDb = (float)(-brakeDuckS);

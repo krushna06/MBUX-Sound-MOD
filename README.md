@@ -59,4 +59,4 @@ The soundtrack pauses automatically in the ESC/pause menu and when GTA V loses f
 
 ## Notes
 
-Music is kept below measured game audio using WASAPI loopback. Engine, tyre, wind, and close-pass textures are synthesized into the music bed, and steering/drifting shifts level and tone between the left and right ears.
+Music is kept below measured game audio using WASAPI loopback. Steering/drifting shifts level and tone between the left and right ears, while speed and acceleration lift the music and braking lowers it.

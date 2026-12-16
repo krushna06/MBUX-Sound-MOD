@@ -206,22 +206,11 @@ namespace GTASoundDrive.Audio
         private double cfLpL, cfLpR;
 
                                                                               
-        private double sideTiltS, passS, passApplied;
-        private double engineTexS, roadTexS, windTexS, engineHzS;
-        private readonly Biquad passBpL = new Biquad();
-        private readonly Biquad passBpR = new Biquad();
-        private readonly Biquad engineLpL = new Biquad();
-        private readonly Biquad engineLpR = new Biquad();
-        private readonly Biquad roadBpL = new Biquad();
-        private readonly Biquad roadBpR = new Biquad();
-        private readonly Biquad windHpL = new Biquad();
-        private readonly Biquad windHpR = new Biquad();
+        private double sideTiltS;
         private readonly Biquad tiltHpL = new Biquad();
         private readonly Biquad tiltHpR = new Biquad();
         private readonly Biquad tiltLpL = new Biquad();
         private readonly Biquad tiltLpR = new Biquad();
-        private double enginePhase;
-        private uint noiseState = 0x13A9F21Bu;
 
         private bool init;
         private double gainDbS, lowS, highS, widthS, logCutS, fadeS;
@@ -277,30 +266,10 @@ namespace GTASoundDrive.Audio
             compLowLpR.LowPass(Rate, 180, 0.707);
             compHighHpL.HighPass(Rate, 3500, 0.707);
             compHighHpR.HighPass(Rate, 3500, 0.707);
-            passBpL.BandPass(Rate, 1800, 0.8);
-            passBpR.BandPass(Rate, 1800, 0.8);
-            passApplied = 1800;
-
-            engineLpL.LowPass(Rate, 300, 0.707);
-            engineLpR.LowPass(Rate, 300, 0.707);
-            roadBpL.BandPass(Rate, 600, 0.7);
-            roadBpR.BandPass(Rate, 600, 0.7);
-            windHpL.HighPass(Rate, 3500, 0.707);
-            windHpR.HighPass(Rate, 3500, 0.707);
             tiltHpL.HighPass(Rate, 2500, 0.707);
             tiltHpR.HighPass(Rate, 2500, 0.707);
             tiltLpL.LowPass(Rate, 2500, 0.707);
             tiltLpR.LowPass(Rate, 2500, 0.707);
-        }
-
-        private double NextNoise()
-        {
-            uint x = noiseState;
-            x ^= x << 13;
-            x ^= x >> 17;
-            x ^= x << 5;
-            noiseState = x;
-            return (x / (double)uint.MaxValue) * 2.0 - 1.0;
         }
 
         public void RequestSkip() { skip = true; }
@@ -431,11 +400,6 @@ namespace GTASoundDrive.Audio
             double trev = Math.Max(0, Math.Min(0.35, p.ReverbMix));
             double tcf = Math.Max(0, Math.Min(0.45, p.Crossfeed));
             double ttilt = Clamp(p.SideTilt, -1, 1);
-            double tpass = Clamp(p.PassPulse, 0, 1);
-            double teng = Clamp(p.EngineTexture, 0, 1);
-            double troad = Clamp(p.RoadTexture, 0, 1);
-            double twind = Clamp(p.WindTexture, 0, 1);
-            double thz = Clamp(p.EngineHz, 30, 250);
 
                                    
             double td = Clamp(p.DrumsGain, 0, 1.5);
@@ -449,8 +413,7 @@ namespace GTASoundDrive.Audio
                 gainDbS = tg; lowS = tl; highS = th; logCutS = tc; widthS = tw; fadeS = tf;
                 duckDbS = tduck; reverbMixS = trev; crossfeedS = tcf;
                 driveGainDbS = tdrive; brakeDuckDbS = tbrake;
-                sideTiltS = ttilt; passS = tpass;
-                engineTexS = teng; roadTexS = troad; windTexS = twind; engineHzS = thz;
+                sideTiltS = ttilt;
                 gDrums = td; gBass = tb; gMusic = tm; gVocals = tv; gFull = tfull;
                 lastGain = Db2Lin(gainDbS + duckDbS + driveGainDbS + brakeDuckDbS) * fadeS * fadeS;
                 init = true;
@@ -471,11 +434,6 @@ namespace GTASoundDrive.Audio
                 reverbMixS += (trev - reverbMixS) * a;
                 crossfeedS += (tcf - crossfeedS) * a;
                 sideTiltS += (ttilt - sideTiltS) * a;
-                passS += (tpass - passS) * (1 - Math.Exp(-dt / (tpass > passS ? 0.04 : 0.22)));
-                engineTexS += (teng - engineTexS) * (1 - Math.Exp(-dt / 0.08));
-                roadTexS += (troad - roadTexS) * (1 - Math.Exp(-dt / 0.15));
-                windTexS += (twind - windTexS) * (1 - Math.Exp(-dt / 0.25));
-                engineHzS += (thz - engineHzS) * (1 - Math.Exp(-dt / 0.12));
                 gDrums += (td - gDrums) * ag;
                 gBass += (tb - gBass) * ag;
                 gMusic += (tm - gMusic) * ag;
@@ -500,15 +458,6 @@ namespace GTASoundDrive.Audio
                 lp.LowPass(Rate, fc, 0.707);
                 cutApplied = logCutS;
             }
-                                                                                      
-            double passFc = 900 + 2800 * passS;
-            if (Math.Abs(passFc - passApplied) > 60)
-            {
-                passBpL.BandPass(Rate, passFc, 0.8);
-                passBpR.BandPass(Rate, passFc, 0.8);
-                passApplied = passFc;
-            }
-
                                                                                           
                                                                       
                                                                                            
@@ -612,48 +561,6 @@ namespace GTASoundDrive.Audio
 
                                                                                          
                                                                                  
-                if (engineTexS > 0.001)
-                {
-                    enginePhase += 2.0 * Math.PI * engineHzS / Rate;
-                    if (enginePhase > 2.0 * Math.PI) enginePhase -= 2.0 * Math.PI;
-                    double tone = Math.Sin(enginePhase) + 0.40 * Math.Sin(2 * enginePhase) +
-                                  0.15 * Math.Sin(3 * enginePhase);
-                    double rumbleL = engineLpL.Process(NextNoise(), 0);
-                    double rumbleR = engineLpR.Process(NextNoise(), 1);
-                    double amt = engineTexS * 0.030;
-                    l += (tone * 0.75 + rumbleL) * amt;
-                    r += (tone * 0.75 + rumbleR) * amt;
-                }
-                if (roadTexS > 0.001)
-                {
-                    double roadL = roadBpL.Process(NextNoise(), 0);
-                    double roadR = roadBpR.Process(NextNoise(), 1);
-                    double amt = roadTexS * 0.018;
-                    l += roadL * amt;
-                    r += roadR * amt;
-                }
-                if (windTexS > 0.001)
-                {
-                    double windL = windHpL.Process(NextNoise(), 0);
-                    double windR = windHpR.Process(NextNoise(), 1);
-                    double amt = windTexS * 0.016;
-                    l += windL * amt;
-                    r += windR * amt;
-                }
-
-                                                                                         
-                                                                                         
-                if (passS > 0.001)
-                {
-                    double nL = NextNoise();
-                    double nR = NextNoise();
-                    double whooshL = passBpL.Process(nL, 0);
-                    double whooshR = passBpR.Process(nR, 1);
-                    double amt = passS * passS * 0.045;
-                    l += whooshL * amt;
-                    r += whooshR * amt;
-                }
-
                 l *= g; r *= g;
 
                                                                                                 
