@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="GTASoundDrive.Audio/GTASoundDrive.Audio.csproj" Id="49f6c85a-e1d6-4e8a-9f27-91699c9bc372" />
+  <Project Path="GTASoundDrive.Game/GTASoundDrive.Game.csproj" Id="eb63a719-fa2c-4a2b-bf97-b36b8822fe53" />
+</Solution>

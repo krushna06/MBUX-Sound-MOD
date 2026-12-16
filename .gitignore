@@ -1,0 +1,15 @@
+.vs/
+bin/
+obj/
+packages/
+*.sd.json
+*.user
+*.suo
+*.userprefs
+*.cache
+*.log
+*.pdb
+*.ilk
+*.tlog
+Thumbs.db
+Desktop.ini
