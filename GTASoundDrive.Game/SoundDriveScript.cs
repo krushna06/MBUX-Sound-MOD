@@ -52,6 +52,7 @@ public class SoundDriveScript : Script
     private int lastRescan;
     private string lastPrep = "";
     private int lastRadioRestore;
+    private int radioWheelUntil;
     private bool radioActive;
     private int radioStationIndex = RadioOffIndex;
 
@@ -77,6 +78,22 @@ public class SoundDriveScript : Script
     private void OnKeyDown(object sender, System.Windows.Forms.KeyEventArgs e)
     {
         if (music == null) return;
+        if (e.KeyCode == System.Windows.Forms.Keys.Q)
+        {
+            Ped player = Game.Player.Character;
+            Vehicle car = (player != null && player.Exists() && player.IsInVehicle())
+                ? player.CurrentVehicle : null;
+            if (car != null && car.Exists())
+            {
+                RestoreRadio(car);
+                radioWheelUntil = Environment.TickCount + 1000;
+                Screen.ShowSubtitle("GTA RADIO: pick a station, or RADIO OFF for MBUX", 2500);
+            }
+            else
+            {
+                Screen.ShowSubtitle("SOUND DRIVE: get in a vehicle to use the radio wheel", 2500);
+            }
+        }
         if (e.KeyCode == System.Windows.Forms.Keys.N) music.SkipTrack();
         if (e.KeyCode == System.Windows.Forms.Keys.B)
         {
@@ -149,16 +166,21 @@ public class SoundDriveScript : Script
             RestoreRadio(car);
         }
 
+        if (Game.IsKeyPressed(System.Windows.Forms.Keys.Q))
+            radioWheelUntil = Environment.TickCount + 150;
+        if (Environment.TickCount < radioWheelUntil)
+            OpenRadioWheelTick(car);
+
         int station = RadioOffIndex;
         try { station = Function.Call<int>(Hash.GET_PLAYER_RADIO_STATION_INDEX); } catch { }
 
-        bool radioOn = false;
-        try { radioOn = Function.Call<bool>(Hash.IS_VEHICLE_RADIO_ON, car); } catch { }
-        if (!radioOn)
+        bool vehicleRadioFlag = false;
+        try { vehicleRadioFlag = Function.Call<bool>(Hash.IS_VEHICLE_RADIO_ON, car); } catch { }
+        if (!vehicleRadioFlag)
         {
-            try { radioOn = Function.Call<bool>(Hash.IS_PLAYER_VEH_RADIO_ENABLE); } catch { }
+            try { vehicleRadioFlag = Function.Call<bool>(Hash.IS_PLAYER_VEH_RADIO_ENABLE); } catch { }
         }
-        if (!radioOn) radioOn = station >= 0 && station != RadioOffIndex;
+        bool radioOn = station != RadioOffIndex && (station >= 0 || vehicleRadioFlag);
 
         if (radioOn != radioActive)
         {
@@ -542,11 +564,29 @@ public class SoundDriveScript : Script
         try { Function.Call(Hash.SET_USER_RADIO_CONTROL_ENABLED, true); } catch { }
         try { Function.Call(Hash.SET_AUDIO_FLAG, "FrontendRadioDisabled", 0); } catch { }
         try { Function.Call(Hash.SET_AUDIO_FLAG, "DisableRadioStation", 0); } catch { }
+        try { Function.Call(Hash.SET_AUDIO_FLAG, "DisableRadioWheel", 0); } catch { }
         try { Function.Call(Hash.SET_AUDIO_FLAG, "AllowRadioDuringSwitch", 1); } catch { }
         if (car != null && car.Exists())
         {
             try { Function.Call(Hash.SET_VEHICLE_RADIO_ENABLED, car, true); } catch { }
         }
+    }
+
+    private static void OpenRadioWheelTick(Vehicle car)
+    {
+        RestoreRadio(car);
+        try
+        {
+            GTA.Input.Controls.EnableControlActionThisFrame(
+                GTA.Input.ControlType.PlayerControl, (GTA.Input.ControlAction)Control.VehicleRadioWheel, true);
+            GTA.Input.Controls.EnableControlActionThisFrame(
+                GTA.Input.ControlType.PlayerControl, (GTA.Input.ControlAction)Control.RadioWheelUpDown, true);
+            GTA.Input.Controls.EnableControlActionThisFrame(
+                GTA.Input.ControlType.PlayerControl, (GTA.Input.ControlAction)Control.RadioWheelLeftRight, true);
+            GTA.Input.Controls.SetControlNormalNextFrame(
+                GTA.Input.ControlType.PlayerControl, (GTA.Input.ControlAction)Control.VehicleRadioWheel, 1f);
+        }
+        catch { }
     }
 
     private static double Clamp01(double x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
