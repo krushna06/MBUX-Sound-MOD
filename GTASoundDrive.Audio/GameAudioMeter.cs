@@ -1,34 +1,27 @@
 using System;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
-
 namespace GTASoundDrive.Audio
-{        
+{
     public sealed class GameAudioMeter : IDisposable
     {
         private const int Bands = 6;
         private static readonly double[] BandFreq = { 80, 200, 500, 1200, 3000, 8000 };
         private static readonly double[] BandQ = { 0.7, 0.9, 1.0, 1.0, 1.0, 0.8 };
-
         private readonly WasapiLoopbackCapture capture;
         private readonly Biquad[] bp = new Biquad[Bands];
         private readonly double[] bandEnv = new double[Bands];
         private readonly double[] residual = new double[Bands];
         private readonly object sync = new object();
-
         private Func<float[]> selfBands;
         private int sampleRate, channels, bits;
         private WaveFormatEncoding encoding;
         private bool filtersReady, capturing, disposed;
-
         public bool IsCapturing { get { return capturing; } }
         public double LowDb { get; private set; }
         public double MidDb { get; private set; }
         public double HighDb { get; private set; }
-
-                                                                                                                   
         public double SelfGain = 0.92;
-
         public GameAudioMeter(MMDevice renderDevice)
         {
             MMDevice device = renderDevice;
@@ -37,11 +30,9 @@ namespace GTASoundDrive.Audio
                 var enumerator = new MMDeviceEnumerator();
                 device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             }
-
             capture = new WasapiLoopbackCapture(device);
             capture.DataAvailable += OnDataAvailable;
         }
-
         public void Start(Func<float[]> outputBandProvider)
         {
             if (disposed || capturing) return;
@@ -57,12 +48,10 @@ namespace GTASoundDrive.Audio
                 throw;
             }
         }
-
         private void EnsureFilters(WaveFormat f)
         {
             if (filtersReady && f.SampleRate == sampleRate && f.Channels == channels &&
                 f.BitsPerSample == bits && f.Encoding == encoding) return;
-
             sampleRate = f.SampleRate;
             channels = f.Channels;
             bits = f.BitsPerSample;
@@ -76,7 +65,6 @@ namespace GTASoundDrive.Audio
             }
             filtersReady = true;
         }
-
         private void OnDataAvailable(object sender, WaveInEventArgs e)
         {
             if (disposed || e == null || e.BytesRecorded <= 0) return;
@@ -84,12 +72,10 @@ namespace GTASoundDrive.Audio
             {
                 WaveFormat f = capture.WaveFormat;
                 EnsureFilters(f);
-
                 int bytesPerSample = Math.Max(1, bits / 8);
                 int frameBytes = Math.Max(1, f.BlockAlign > 0 ? f.BlockAlign : channels * bytesPerSample);
                 int frames = e.BytesRecorded / frameBytes;
                 if (frames <= 0) return;
-
                 for (int n = 0; n < frames; n++)
                 {
                     int frameOffset = n * frameBytes;
@@ -106,7 +92,6 @@ namespace GTASoundDrive.Audio
                     }
                     if (validChannels == 0) continue;
                     mono /= validChannels;
-
                     for (int b = 0; b < Bands; b++)
                     {
                         double y = bp[b].Process(mono, 0);
@@ -115,10 +100,8 @@ namespace GTASoundDrive.Audio
                         bandEnv[b] = c * bandEnv[b] + (1 - c) * energy;
                     }
                 }
-
                 float[] self = null;
                 try { self = selfBands != null ? selfBands() : null; } catch { }
-
                 lock (sync)
                 {
                     for (int b = 0; b < Bands; b++)
@@ -130,7 +113,6 @@ namespace GTASoundDrive.Audio
                         double gameRms = Math.Sqrt(Math.Max(0, total * total - mine * mine));
                         residual[b] += (gameRms - residual[b]) * 0.18;
                     }
-
                     LowDb = ToDb(Math.Sqrt(residual[0] * residual[0] + residual[1] * residual[1]));
                     MidDb = ToDb(Math.Sqrt(residual[2] * residual[2] + residual[3] * residual[3] +
                                             residual[4] * residual[4]));
@@ -139,10 +121,8 @@ namespace GTASoundDrive.Audio
             }
             catch
             {
-                                                                   
             }
         }
-
         private static bool TryReadSample(byte[] buffer, int offset, int bits, WaveFormatEncoding encoding, out double value)
         {
             value = 0;
@@ -182,14 +162,12 @@ namespace GTASoundDrive.Audio
                 return false;
             }
         }
-
         private static double ToDb(double rms)
         {
             if (rms <= 1e-9) return -120.0;
             double db = 20 * Math.Log10(rms);
             return db < -120.0 ? -120.0 : db;
         }
-
         public void Dispose()
         {
             if (disposed) return;

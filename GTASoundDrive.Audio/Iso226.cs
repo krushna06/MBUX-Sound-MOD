@@ -1,7 +1,6 @@
 using System;
-
 namespace GTASoundDrive.Audio
-{ 
+{
     public static class Iso226
     {
         private struct Contour
@@ -10,13 +9,11 @@ namespace GTASoundDrive.Audio
             public readonly double Af;
             public readonly double Lu;
             public readonly double Tf;
-
             public Contour(double f, double af, double lu, double tf)
             {
                 F = f; Af = af; Lu = lu; Tf = tf;
             }
         }
-
         private static readonly Contour[] Table =
         {
             new Contour(20,    0.532, -31.6, 78.5),
@@ -49,10 +46,7 @@ namespace GTASoundDrive.Audio
             new Contour(10000, 0.271, -10.7, 13.9),
             new Contour(12500, 0.301,  -3.1, 12.3),
         };
-
         private const double ReferencePhon = 85.0;
-
-                                                                                 
         public static double Spl(double phon, double freq)
         {
             Contour t = Interpolate(freq);
@@ -61,31 +55,22 @@ namespace GTASoundDrive.Audio
             if (inner <= 0) return 0;
             return 10.0 / t.Af * Math.Log10(inner) - t.Lu + 94.0;
         }
-
-                     
-                                                                                   
-                                                                                     
-                                   
-                      
         public static double CompensationDb(double listeningPhon, double freq)
         {
             double atFreq = Spl(listeningPhon, freq) - Spl(ReferencePhon, freq);
             double at1k = Spl(listeningPhon, 1000) - Spl(ReferencePhon, 1000);
             return Clamp(atFreq - at1k, -8.0, 14.0);
         }
-
         public static void GetLowMidHigh(double listeningPhon, out double low, out double mid, out double high)
         {
             low = CompensationDb(listeningPhon, 100);
             mid = CompensationDb(listeningPhon, 1200);
             high = CompensationDb(listeningPhon, 8000);
         }
-
         private static Contour Interpolate(double freq)
         {
             if (freq <= Table[0].F) return Table[0];
             if (freq >= Table[Table.Length - 1].F) return Table[Table.Length - 1];
-
             double lf = Math.Log(freq);
             for (int i = 0; i < Table.Length - 1; i++)
             {
@@ -105,7 +90,6 @@ namespace GTASoundDrive.Audio
             }
             return Table[Table.Length - 1];
         }
-
         private static double Lerp(double a, double b, double u) { return a + (b - a) * u; }
         private static double Clamp(double x, double a, double b) { return x < a ? a : (x > b ? b : x); }
     }

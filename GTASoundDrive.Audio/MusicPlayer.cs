@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -8,10 +8,8 @@ using System.Threading;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
-
 namespace GTASoundDrive.Audio
 {
-                                                                                           
     public sealed class DspParams
     {
         public volatile float GainDb = -13f;
@@ -21,46 +19,34 @@ namespace GTASoundDrive.Audio
         public volatile float LowpassHz = 20000f;
         public volatile float Width = 1f;
         public volatile float Fade = 0f;
-
-                                                                                     
         public volatile float DrumsGain = 1f;
         public volatile float BassGain = 1f;
         public volatile float MusicGain = 1f;
         public volatile float VocalsGain = 1f;
-        public volatile float FullGain = 1f;                         
-
-                             
+        public volatile float FullGain = 1f;
         public volatile float CompThresholdDb = -18f;
         public volatile float CompRatio = 2.0f;
-        public volatile float ReverbMix = 0f;                     
-        public volatile float Crossfeed = 0f;                          
-        public volatile float DuckDb = 0f;                                    
+        public volatile float ReverbMix = 0f;
+        public volatile float Crossfeed = 0f;
+        public volatile float DuckDb = 0f;
         public volatile float DriveGainDb = 0f;
         public volatile float BrakeDuckDb = 0f;
-
-                           
-        public volatile float SideTilt = 0f;                                               
-
-                                                                                               
+        public volatile float SideTilt = 0f;
         public volatile float SystemFade = 1f;
     }
-
     public sealed class TrackSource : IDisposable
     {
         private readonly AudioFileReader reader;
         private readonly ISampleProvider provider;
-
         private TrackSource(AudioFileReader r, ISampleProvider p)
         {
             reader = r;
             provider = p;
         }
-
         public static TrackSource Open(string path)
         {
             var reader = new AudioFileReader(path);
             ISampleProvider s = reader;
-
             if (reader.WaveFormat.Channels == 1)
                 s = new MonoToStereoSampleProvider(s);
             else if (reader.WaveFormat.Channels != 2)
@@ -68,41 +54,32 @@ namespace GTASoundDrive.Audio
                 reader.Dispose();
                 throw new NotSupportedException("Only mono/stereo supported.");
             }
-
             if (reader.WaveFormat.SampleRate != AdaptiveProcessor.Rate)
                 s = new WdlResamplingSampleProvider(s, AdaptiveProcessor.Rate);
-
             return new TrackSource(reader, s);
         }
-
         public int Read(float[] buffer, int offset, int count)
         {
             return provider.Read(buffer, offset, count);
         }
-
         public void Dispose()
         {
             reader.Dispose();
         }
     }
-
     public sealed class StemBundle : IDisposable
     {
-                                                                   
         public TrackSource Drums;
         public TrackSource Bass;
         public TrackSource Music;
         public TrackSource Vocals;
-        public TrackSource Full;                           
-
+        public TrackSource Full;
         public string Name;
         public TrackAnalysis Analysis;
-
         public bool HasStems
         {
             get { return Drums != null || Bass != null || Music != null || Vocals != null; }
         }
-
         public void Dispose()
         {
             if (Drums != null) Drums.Dispose();
@@ -112,7 +89,6 @@ namespace GTASoundDrive.Audio
             if (Full != null) Full.Dispose();
         }
     }
-
     public class MusicPlayer : IDisposable
     {
         private readonly List<string> tracks;
@@ -120,7 +96,6 @@ namespace GTASoundDrive.Audio
         private readonly HashSet<string> prepStarted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly object prepLock = new object();
         private int trackIndex = -1;
-
         private AdaptiveProcessor processor;
         private IWavePlayer outputDevice;
         private MMDevice renderDevice;
@@ -129,18 +104,13 @@ namespace GTASoundDrive.Audio
         private volatile string prepStatus = "";
         private Timer focusTimer;
         private volatile float focusFadeS = 1f;
-
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
-
         [DllImport("user32.dll")]
         private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
-
         private volatile string currentTrackName = "";
         private volatile TrackAnalysis currentAnalysis = new TrackAnalysis();
-
         public DspParams Params { get; private set; }
-
         public string CurrentTrackName { get { return currentTrackName; } }
         public TrackAnalysis CurrentAnalysis { get { return currentAnalysis; } }
         public int TrackCount { get { return tracks.Count; } }
@@ -148,16 +118,13 @@ namespace GTASoundDrive.Audio
         public double CurrentTimeSec { get { return processor != null ? processor.CurrentTimeSec : 0.0; } }
         public string OutputMode { get { return wasapiOutput ? "WASAPI" : "WaveOut"; } }
         public string PrepStatus { get { return prepStatus; } }
-
         public bool GameNoiseAvailable { get { return gameMeter != null && gameMeter.IsCapturing; } }
         public double GameNoiseLowDb { get { return gameMeter != null ? gameMeter.LowDb : -120.0; } }
         public double GameNoiseMidDb { get { return gameMeter != null ? gameMeter.MidDb : -120.0; } }
         public double GameNoiseHighDb { get { return gameMeter != null ? gameMeter.HighDb : -120.0; } }
-
         public double OutputLowDb { get { return OutputBandDb(0, 1); } }
         public double OutputMidDb { get { return OutputBandDb(2, 4); } }
         public double OutputHighDb { get { return OutputBandDb(5, 5); } }
-
         private double OutputBandDb(int first, int last)
         {
             if (processor == null) return -120.0;
@@ -168,25 +135,20 @@ namespace GTASoundDrive.Audio
             double db = 10 * Math.Log10(sum);
             return db < -120.0 ? -120.0 : db;
         }
-
         public bool IsPlaying
         {
             get { return outputDevice != null && outputDevice.PlaybackState == PlaybackState.Playing; }
         }
-
         public MusicPlayer(string musicFolder)
         {
             this.musicFolder = musicFolder;
             if (!Directory.Exists(musicFolder))
                 throw new DirectoryNotFoundException("Music folder not found: " + musicFolder);
-
             tracks = new List<string>();
             RescanTracks();
-
             Params = new DspParams();
             focusTimer = new Timer(FocusCheck, null, 150, 150);
         }
-
         private bool IsGameForeground()
         {
             try
@@ -203,7 +165,6 @@ namespace GTASoundDrive.Audio
                 return true;
             }
         }
-
         private void FocusCheck(object state)
         {
             if (Params == null) return;
@@ -211,10 +172,8 @@ namespace GTASoundDrive.Audio
             float target = focused ? 1f : 0f;
             focusFadeS += (target - focusFadeS) * 0.25f;
             Params.SystemFade = focusFadeS;
-
             if (!focused && focusFadeS < 0.01f) Pause();
         }
-
         public void RescanTracks()
         {
             var found = Directory.GetFiles(musicFolder)
@@ -222,9 +181,6 @@ namespace GTASoundDrive.Audio
                             f.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(f => f)
                 .ToList();
-
-                                                                                     
-                                                                                         
             var stemRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "QuickStems", "stems", "htdemucs"
@@ -238,19 +194,16 @@ namespace GTASoundDrive.Audio
                     if (!found.Contains(marker)) found.Add(marker);
                 }
             }
-
             var merged = tracks.Concat(found).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
             tracks.Clear();
             tracks.AddRange(merged);
         }
-
         private static bool HasStemFiles(string dir)
         {
             return FindStem(dir, "drums") != null || FindStem(dir, "bass") != null ||
                    FindStem(dir, "other") != null || FindStem(dir, "vocals") != null ||
                    FindStem(dir, "music") != null;
         }
-
         private static string FindStem(string dir, string name)
         {
             foreach (var ext in new[] { ".wav", ".mp3", ".ogg", ".flac" })
@@ -260,12 +213,10 @@ namespace GTASoundDrive.Audio
             }
             return null;
         }
-
         public void StartOrResume()
         {
             if (tracks.Count == 0) return;
             if (!IsGameForeground()) return;
-
             if (outputDevice == null)
             {
                 processor = new AdaptiveProcessor(Params, NextBundle);
@@ -273,17 +224,13 @@ namespace GTASoundDrive.Audio
                 StartGameMeter();
                 return;
             }
-
             if (outputDevice.PlaybackState != PlaybackState.Playing)
             {
                 try { outputDevice.Play(); } catch { }
             }
         }
-
         private void StartOutput()
         {
-                                                                                         
-                                                                                 
             MMDevice device = null;
             WasapiOut wasapi = null;
             try
@@ -291,17 +238,14 @@ namespace GTASoundDrive.Audio
                 var enumerator = new MMDeviceEnumerator();
                 device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
                 WaveFormat mix = device.AudioClient.MixFormat;
-
                 ISampleProvider sp = processor;
                 if (sp.WaveFormat.SampleRate != mix.SampleRate)
                     sp = new WdlResamplingSampleProvider(sp, mix.SampleRate);
                 if (mix.Channels == 1 && sp.WaveFormat.Channels == 2)
                     sp = new StereoToMonoSampleProvider(sp);
-
                 IWaveProvider wave = mix.Encoding == WaveFormatEncoding.IeeeFloat && mix.BitsPerSample == 32
                     ? (IWaveProvider)new SampleToWaveProvider(sp)
                     : (IWaveProvider)new SampleToWaveProvider16(sp);
-
                 wasapi = new WasapiOut(device, AudioClientShareMode.Shared, true, 60);
                 wasapi.Init(wave);
                 wasapi.Play();
@@ -312,11 +256,9 @@ namespace GTASoundDrive.Audio
             }
             catch
             {
-                                                                                                   
                 if (wasapi != null) { try { wasapi.Dispose(); } catch { } }
                 if (device != null) { try { device.Dispose(); } catch { } }
             }
-
             var fallback = new WaveOutEvent
             {
                 DesiredLatency = 60,
@@ -328,7 +270,6 @@ namespace GTASoundDrive.Audio
             renderDevice = null;
             wasapiOutput = false;
         }
-
         private void StartGameMeter()
         {
             if (gameMeter != null) return;
@@ -342,7 +283,6 @@ namespace GTASoundDrive.Audio
                 gameMeter = null;
             }
         }
-
         private void QueueStemPrep(string file, string name, string dir)
         {
             lock (prepLock)
@@ -350,7 +290,6 @@ namespace GTASoundDrive.Audio
                 if (prepStarted.Contains(file)) return;
                 prepStarted.Add(file);
             }
-
             string outDir = Path.Combine(dir, "QuickStems", name);
             prepStatus = "preparing stems: " + name;
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
@@ -361,21 +300,17 @@ namespace GTASoundDrive.Audio
                 prepStatus = ok ? (name + ": stems ready") : "";
             });
         }
-
         public void Pause()
         {
             if (outputDevice != null && outputDevice.PlaybackState == PlaybackState.Playing)
                 outputDevice.Pause();
         }
-
         public void SkipTrack()
         {
             if (tracks.Count == 0) return;
             try { RescanTracks(); } catch { }
             if (processor != null) processor.RequestSkip();
         }
-
-                                                                    
         private StemBundle NextBundle()
         {
             try { RescanTracks(); } catch { }
@@ -390,7 +325,6 @@ namespace GTASoundDrive.Audio
                         b = OpenStemFolder(Path.GetDirectoryName(entry));
                     else
                         b = OpenTrack(entry);
-
                     currentTrackName = b.Name;
                     currentAnalysis = b.Analysis ?? new TrackAnalysis();
                     return b;
@@ -399,14 +333,10 @@ namespace GTASoundDrive.Audio
             }
             return null;
         }
-
         private StemBundle OpenTrack(string path)
         {
             var b = new StemBundle();
             b.Name = Path.GetFileNameWithoutExtension(path);
-
-                                                                                  
-                                                                                             
             string dir = Path.GetDirectoryName(path);
             string name = Path.GetFileNameWithoutExtension(path);
             string[] roots = { "", "QuickStems", "stems", "htdemucs" };
@@ -418,7 +348,6 @@ namespace GTASoundDrive.Audio
                     : Path.Combine(dir, root, name);
                 if (HasStemFiles(candidate)) { stemDir = candidate; break; }
             }
-
             if (stemDir != null && HasStemFiles(stemDir))
             {
                 b.Drums = TryOpen(FindStem(stemDir, "drums"));
@@ -428,17 +357,12 @@ namespace GTASoundDrive.Audio
             }
             else
             {
-                                                                                            
-                                                                                            
                 QueueStemPrep(path, name, dir);
             }
-
-                                                                                 
             b.Full = TrackSource.Open(path);
             b.Analysis = TrackAnalysis.LoadOrAnalyze(path);
             return b;
         }
-
         private StemBundle OpenStemFolder(string dir)
         {
             var b = new StemBundle();
@@ -447,19 +371,16 @@ namespace GTASoundDrive.Audio
             b.Bass = TryOpen(FindStem(dir, "bass"));
             b.Music = TryOpen(FindStem(dir, "other")) ?? TryOpen(FindStem(dir, "music"));
             b.Vocals = TryOpen(FindStem(dir, "vocals"));
-                                                                  
             string analysisSource = FindStem(dir, "other") ?? FindStem(dir, "music") ?? FindStem(dir, "bass") ?? FindStem(dir, "drums") ?? FindStem(dir, "vocals");
             if (analysisSource != null) b.Analysis = TrackAnalysis.LoadOrAnalyze(analysisSource);
             else b.Analysis = new TrackAnalysis();
             return b;
         }
-
         private static TrackSource TryOpen(string path)
         {
             if (string.IsNullOrEmpty(path)) return null;
             try { return TrackSource.Open(path); } catch { return null; }
         }
-
         public void Stop()
         {
             if (focusTimer != null)
@@ -491,7 +412,6 @@ namespace GTASoundDrive.Audio
             wasapiOutput = false;
             trackIndex = -1;
         }
-
         public void Dispose() { Stop(); }
     }
 }

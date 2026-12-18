@@ -1,22 +1,18 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Globalization;
 using System.Text;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
-
 namespace GTASoundDrive.Audio
 {
     public sealed class TrackAnalysis
     {
-        public float LoudnessDb = -14f;                                                              
-        public float Bpm = 0f;                         
-        public float FirstBeatSec = 0f;                         
+        public float LoudnessDb = -14f;
+        public float Bpm = 0f;
+        public float FirstBeatSec = 0f;
         public float BeatConfidence = 0f;
-
         public double BeatIntervalSec { get { return Bpm > 0 ? 60.0 / Bpm : 0.5; } }
-
-                                                                                                   
         public double NextBeat(double timeSec, int beatsPerBar)
         {
             double interval = BeatIntervalSec * Math.Max(1, beatsPerBar);
@@ -27,8 +23,6 @@ namespace GTASoundDrive.Audio
             if (next < timeSec + 0.01) next += interval;
             return next;
         }
-
-                                                              
         public double BeatPhase(double timeSec)
         {
             double interval = BeatIntervalSec;
@@ -38,15 +32,11 @@ namespace GTASoundDrive.Audio
             if (p < 0) p += 1;
             return p;
         }
-
         public static TrackAnalysis LoadOrAnalyze(string audioPath)
         {
-                                                                          
-                                                               
             try { return Analyze(audioPath); }
             catch { return new TrackAnalysis(); }
         }
-
         public static TrackAnalysis Analyze(string audioPath)
         {
             var a = new TrackAnalysis();
@@ -57,21 +47,16 @@ namespace GTASoundDrive.Audio
                     s = new StereoToMonoSampleProvider(s) { LeftVolume = 0.5f, RightVolume = 0.5f };
                 if (s.WaveFormat.SampleRate != 22050)
                     s = new WdlResamplingSampleProvider(s, 22050);
-
-                                                                                             
                 int maxSamples = 22050 * 90;
                 var buf = new float[22050];
-                                                                                      
                 double sumSq = 0;
                 long count = 0;
-
-                int hop = 1024;                  
+                int hop = 1024;
                 int envCap = (maxSamples / hop) + 2;
                 var env = new float[envCap];
                 int envCount = 0;
                 double blockSq = 0;
                 int blockN = 0;
-
                 while (count < maxSamples)
                 {
                     int want = buf.Length;
@@ -95,25 +80,20 @@ namespace GTASoundDrive.Audio
                 }
                 if (blockN > 0 && envCount < envCap)
                     env[envCount++] = (float)Math.Sqrt(blockSq / blockN);
-
                 if (count > 0)
                 {
                     double rms = Math.Sqrt(sumSq / count);
                     a.LoudnessDb = (float)(20.0 * Math.Log10(rms + 1e-9));
-                                          
                     if (a.LoudnessDb < -40) a.LoudnessDb = -40;
                     if (a.LoudnessDb > -4) a.LoudnessDb = -4;
                 }
-
                 if (envCount > 32)
                     DetectBpm(a, env, envCount, 22050.0 / hop);
             }
             return a;
         }
-
         private static void DetectBpm(TrackAnalysis a, float[] env, int n, double envRate)
         {
-                                                   
             var o = new float[n];
             float mean = 0;
             for (int i = 1; i < n; i++)
@@ -123,25 +103,18 @@ namespace GTASoundDrive.Audio
                 mean += o[i];
             }
             mean /= Math.Max(1, n - 1);
-                                                          
             for (int i = 0; i < n; i++) { o[i] = Math.Max(0, o[i] - mean * 0.2f); }
-
-                                                    
             int minLag = (int)(envRate * 60.0 / 170.0);
             int maxLag = (int)(envRate * 60.0 / 70.0);
             if (maxLag >= n - 2) maxLag = n - 3;
             if (minLag < 2) minLag = 2;
             if (maxLag <= minLag) return;
-
-                        
             double oMean = 0; for (int i = 0; i < n; i++) oMean += o[i];
             oMean /= n;
-
             double bestScore = -1; int bestLag = 0;
             double norm0 = 0;
             for (int i = 0; i < n; i++) { double v = o[i] - oMean; norm0 += v * v; }
             if (norm0 < 1e-9) return;
-
             for (int lag = minLag; lag <= maxLag; lag++)
             {
                 double num = 0, denB = 0;
@@ -154,24 +127,19 @@ namespace GTASoundDrive.Audio
                     denB += y * y;
                 }
                 double score = num / Math.Sqrt(norm0 * denB + 1e-9);
-                                                                
                 double bpm = 60.0 * envRate / lag;
                 double bias = 1.0 + 0.03 * Math.Exp(-Math.Pow((bpm - 120) / 40.0, 2));
                 score *= bias;
                 if (score > bestScore) { bestScore = score; bestLag = lag; }
             }
-
             if (bestLag > 0 && bestScore > 0.05)
             {
                 a.Bpm = (float)(60.0 * envRate / bestLag);
                 a.BeatConfidence = (float)Math.Max(0, Math.Min(1, bestScore));
-
-                                                                                                  
                 int search = Math.Min(n - 1, bestLag * 2);
                 float bestVal = -1; int bestIdx = 0;
                 for (int i = 0; i < search; i++)
                 {
-                                                                      
                     double phaseScore = 0;
                     int k = 0;
                     for (int j = i; j < n; j += bestLag) { phaseScore += o[j]; k++; }
@@ -181,7 +149,6 @@ namespace GTASoundDrive.Audio
                 a.FirstBeatSec = (float)(bestIdx / envRate);
             }
         }
-
         public string ToJson()
         {
             var sb = new StringBuilder();
@@ -193,7 +160,6 @@ namespace GTASoundDrive.Audio
             sb.Append("}");
             return sb.ToString();
         }
-
         public static TrackAnalysis FromJson(string json)
         {
             if (string.IsNullOrEmpty(json)) return null;
@@ -204,7 +170,6 @@ namespace GTASoundDrive.Audio
             a.BeatConfidence = ReadFloat(json, "beatConfidence", a.BeatConfidence);
             return a;
         }
-
         private static float ReadFloat(string json, string key, float def)
         {
             string needle = "\"" + key + "\":";

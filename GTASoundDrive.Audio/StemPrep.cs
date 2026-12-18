@@ -3,7 +3,6 @@ using System.IO;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using GTASoundDrive.Audio;
-
 namespace GTASoundDrive.Audio
 {
     public static class StemPrep
@@ -16,14 +15,12 @@ namespace GTASoundDrive.Audio
                 Console.WriteLine("Writes <music folder>\\QuickStems\\<track>\\{drums,bass,music,vocals}.wav");
                 return 1;
             }
-
             string folder = args[0];
             if (!Directory.Exists(folder))
             {
                 Console.Error.WriteLine("Music folder not found: " + folder);
                 return 1;
             }
-
             string[] files;
             if (args.Length > 1)
             {
@@ -34,10 +31,8 @@ namespace GTASoundDrive.Audio
             {
                 files = Directory.GetFiles(folder, "*.mp3");
             }
-
             string outRoot = Path.Combine(folder, "QuickStems");
             Directory.CreateDirectory(outRoot);
-
             foreach (string file in files)
             {
                 string name = Path.GetFileNameWithoutExtension(file);
@@ -50,11 +45,6 @@ namespace GTASoundDrive.Audio
             Console.WriteLine("Done.");
             return 0;
         }
-
-                     
-                                                                                         
-                                                                              
-                      
         public static bool PrepareTrack(string input, string outDir)
         {
             try
@@ -68,11 +58,8 @@ namespace GTASoundDrive.Audio
                 return false;
             }
         }
-
         private static void SplitOne(string input, string outDir)
         {
-                                                                                      
-                                                                                    
             float[] pcm;
             using (var reader = new AudioFileReader(input))
             {
@@ -81,7 +68,6 @@ namespace GTASoundDrive.Audio
                 else if (reader.WaveFormat.Channels != 2) throw new NotSupportedException("Mono/stereo only");
                 if (s.WaveFormat.SampleRate != AdaptiveProcessor.Rate)
                     s = new WdlResamplingSampleProvider(s, AdaptiveProcessor.Rate);
-
                 long totalSamples = (long)Math.Ceiling(reader.TotalTime.TotalSeconds * AdaptiveProcessor.Rate);
                 if (totalSamples <= 0) totalSamples = s.WaveFormat.SampleRate * 60 * 10;
                 int cap = (int)Math.Min(totalSamples + s.WaveFormat.SampleRate, s.WaveFormat.SampleRate * 60L * 10L);
@@ -93,7 +79,6 @@ namespace GTASoundDrive.Audio
                     int got = s.Read(pcm, pos, n);
                     if (got <= 0) break;
                     pos += got;
-                                                                                                       
                     if (got > 2048)
                     {
                         bool allZero = true;
@@ -106,14 +91,11 @@ namespace GTASoundDrive.Audio
                 }
                 pcm = Trim(pcm, pos);
             }
-
             int frames = pcm.Length / 2;
             var bass = new float[pcm.Length];
             var drums = new float[pcm.Length];
             var music = new float[pcm.Length];
             var vocals = new float[pcm.Length];
-
-                                                                                                
             for (int ch = 0; ch < 2; ch++)
             {
                 var bassLp = new SimpleFilter(); bassLp.LowPass(AdaptiveProcessor.Rate, 180, 0.707);
@@ -122,7 +104,6 @@ namespace GTASoundDrive.Audio
                 var musicHp = new SimpleFilter(); musicHp.HighPass(AdaptiveProcessor.Rate, 200, 0.707);
                 var musicLp = new SimpleFilter(); musicLp.LowPass(AdaptiveProcessor.Rate, 4000, 0.707);
                 var vocalHp = new SimpleFilter(); vocalHp.HighPass(AdaptiveProcessor.Rate, 1800, 0.707);
-
                 for (int i = 0; i < frames; i++)
                 {
                     int idx = i * 2 + ch;
@@ -135,13 +116,11 @@ namespace GTASoundDrive.Audio
                     vocals[idx] = (float)(vocalHp.Process(x, ch) * 0.65);
                 }
             }
-
             WriteWav(Path.Combine(outDir, "bass.wav"), bass);
             WriteWav(Path.Combine(outDir, "drums.wav"), drums);
             WriteWav(Path.Combine(outDir, "music.wav"), music);
             WriteWav(Path.Combine(outDir, "vocals.wav"), vocals);
         }
-
         private static float[] Trim(float[] src, int used)
         {
             if (used >= src.Length) return src;
@@ -149,10 +128,8 @@ namespace GTASoundDrive.Audio
             Array.Copy(src, dst, used);
             return dst;
         }
-
         private static void WriteWav(string path, float[] samples)
         {
-                                                                                             
             var fmt = new WaveFormat(AdaptiveProcessor.Rate, 16, 2);
             using (var writer = new WaveFileWriter(path, fmt))
             {
@@ -171,13 +148,10 @@ namespace GTASoundDrive.Audio
                 }
             }
         }
-
-                                                                               
         private sealed class SimpleFilter
         {
             double b0 = 1, b1, b2, a1, a2;
             readonly double[] z1 = new double[2], z2 = new double[2];
-
             public void LowPass(double fs, double f0, double q)
             {
                 double w = 2 * Math.PI * f0 / fs, c = Math.Cos(w), al = Math.Sin(w) / (2 * q);
