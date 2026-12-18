@@ -51,12 +51,13 @@ Without those, quick frequency-band stems are generated in the background.
 ## Controls
 
 - `Q` - open the in-game radio wheel
+- `P` - pause / resume MBUX
 - `N` - next track
 - `B` - bypass adaptive processing
 - `F7` / `F8` - calibration down / up
 - `F9` - debug overlay
 
-The soundtrack pauses automatically in the ESC/pause menu and when GTA V loses focus.
+The soundtrack only plays while you are in a vehicle. It pauses automatically in the ESC/pause menu and when GTA V loses focus.
 
 ## Radio
 

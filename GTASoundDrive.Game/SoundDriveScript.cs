@@ -50,6 +50,7 @@ public class SoundDriveScript : Script
     private int radioWheelLastActive;
     private bool radioActive;
     private bool userWantsRadio;
+    private bool manualPause;
     private int radioStationIndex = RadioOffIndex;
     public SoundDriveScript()
     {
@@ -86,6 +87,20 @@ public class SoundDriveScript : Script
             else
             {
                 Screen.ShowSubtitle("SOUND DRIVE: get in a vehicle to use the radio wheel", 2500);
+            }
+        }
+        if (e.KeyCode == System.Windows.Forms.Keys.P)
+        {
+            manualPause = !manualPause;
+            if (manualPause)
+            {
+                music.Params.Fade = 0f;
+                music.Pause();
+                Screen.ShowSubtitle("SOUND DRIVE: paused (P to resume)", 2000);
+            }
+            else
+            {
+                Screen.ShowSubtitle("SOUND DRIVE: resumed", 1500);
             }
         }
         if (e.KeyCode == System.Windows.Forms.Keys.N) music.SkipTrack();
@@ -154,6 +169,7 @@ public class SoundDriveScript : Script
             prevGear = -1;
             gearShiftTimer = 0;
             userWantsRadio = false;
+            manualPause = false;
             RestoreRadio(car);
             lastRadioRestore = Environment.TickCount;
         }
@@ -210,7 +226,7 @@ public class SoundDriveScript : Script
             engine.Reset();
         }
         radioStationIndex = station;
-        if (radioActive)
+        if (!inVehicle || radioActive || manualPause)
         {
             music.Params.Fade = 0f;
             music.Pause();
@@ -226,6 +242,7 @@ public class SoundDriveScript : Script
             lastHandle = -1;
             return;
         }
+        if (radioActive || manualPause) return;
         double dt = Math.Min(Game.LastFrameTime, 0.1f);
         if (dt < 0.0005) dt = 0.016;
         Vector3 vel = Vector3.Zero;
