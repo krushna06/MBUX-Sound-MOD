@@ -444,6 +444,10 @@ namespace GTASoundDrive
             cutoff *= Math.Pow(0.55, gameMask);
             cutoff *= 1.0 - 0.20 * t.SharpTurn;
             cutoff *= 1.0 + 0.10 * beatPulse * inten;
+            if (t.FirstPerson)
+            {
+                cutoff *= 0.62;
+            }
             cutoff = Clamp(cutoff, 500, 20000);
             double calmTrim = -CalmTrimDb * (1 - open);
             double detail =
@@ -484,11 +488,14 @@ namespace GTASoundDrive
             double bandDuckLow = 0.90 * gameDuckLowS;
             double bandDuckMid = 1.00 * gameDuckMidS;
             double bandDuckHigh = 1.00 * gameDuckHighS;
-            p.LowShelfDb = (float)Clamp(curLow + 2.0 * inten + isoLow - bandDuckLow, -12, 14);
-            p.MidPeakDb = (float)Clamp(isoMid + 0.6 * inten - bandDuckMid, -10, 8);
-            p.HighShelfDb = (float)Clamp(curHigh + 2.5 * open + isoHigh - bandDuckHigh, -12, 14);
+            double cockpitLow = t.FirstPerson ? 1.5 : 0.0;
+            double cockpitMid = t.FirstPerson ? 0.8 : 0.0;
+            double cockpitHigh = t.FirstPerson ? -3.5 : 0.0;
+            p.LowShelfDb = (float)Clamp(curLow + 2.0 * inten + isoLow - bandDuckLow + cockpitLow, -12, 14);
+            p.MidPeakDb = (float)Clamp(isoMid + 0.6 * inten - bandDuckMid + cockpitMid, -10, 8);
+            p.HighShelfDb = (float)Clamp(curHigh + 2.5 * open + isoHigh - bandDuckHigh + cockpitHigh, -12, 14);
             p.LowpassHz = (float)cutoff;
-            p.Width = (float)Clamp(0.75 + 0.5 * inten + 0.20 * trafficPulse, 0.6, 1.6);
+            p.Width = (float)Clamp((0.75 + 0.5 * inten + 0.20 * trafficPulse) * (t.FirstPerson ? 0.82 : 1.0), 0.5, 1.6);
             double turnSignal = Math.Abs(t.YawRateDegS) > 1.0 ? t.YawRateDegS
                                 : (Math.Abs(t.SteerSignedDeg) > 1.0 ? t.SteerSignedDeg : t.AccelLatG);
             double turnAmount = Clamp01(Math.Max(Math.Abs(t.YawRateDegS) / 55.0,
@@ -507,9 +514,9 @@ namespace GTASoundDrive
             if (t.InInterior || t.InTunnel) cabin = 0.18;
             else if (t.IsConvertibleOpen) cabin = 0.04;
             else cabin = 0.10;
-            if (t.FirstPerson) cabin += 0.06;
-            p.ReverbMix = (float)Clamp(cabin * (0.6 + 0.4 * (1 - open)), 0, 0.30);
-            p.Crossfeed = (float)(headphones ? 0.12 : 0.05);
+            if (t.FirstPerson) cabin += 0.10;
+            p.ReverbMix = (float)Clamp(cabin * (0.6 + 0.4 * (1 - open)), 0, 0.35);
+            p.Crossfeed = (float)(headphones ? 0.12 : 0.04);
             p.DuckDb = (float)(-Clamp(0.45 * gameDuckMidS + 2.0 * trafficPulse, 0, 10.0));
             p.DriveGainDb = (float)driveGainS;
             p.BrakeDuckDb = (float)(-brakeDuckS);
