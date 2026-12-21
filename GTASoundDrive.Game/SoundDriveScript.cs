@@ -52,6 +52,9 @@ public class SoundDriveScript : Script
     private bool userWantsRadio;
     private bool manualPause;
     private int radioStationIndex = RadioOffIndex;
+    private int lastMbuxCarHandle = -1;
+    private Vector3 lastMbuxCarPos = Vector3.Zero;
+    private bool hasLastMbuxCarPos;
     public SoundDriveScript()
     {
         Interval = 0;
@@ -172,6 +175,8 @@ public class SoundDriveScript : Script
             manualPause = false;
             RestoreRadio(car);
             lastRadioRestore = Environment.TickCount;
+            lastMbuxCarHandle = car.Handle;
+            hasLastMbuxCarPos = false;
         }
         else if (inVehicle && Environment.TickCount - lastRadioRestore > 5000)
         {
@@ -226,23 +231,66 @@ public class SoundDriveScript : Script
             engine.Reset();
         }
         radioStationIndex = station;
-        if (!inVehicle || radioActive || manualPause)
+        bool mbuxSource = !radioActive && !manualPause;
+        if (inVehicle && mbuxSource)
         {
-            music.Params.Fade = 0f;
-            music.Pause();
-        }
-        else
-        {
-            music.StartOrResume();
-            music.Params.Fade = 1f;
+            lastMbuxCarHandle = car.Handle;
+            try { lastMbuxCarPos = car.Position; hasLastMbuxCarPos = true; } catch { }
         }
         if (!inVehicle)
         {
             havePrev = false;
             lastHandle = -1;
+            bool playOutside = false;
+            double outsideFactor = 1.0;
+            if (mbuxSource && hasLastMbuxCarPos && player != null && player.Exists())
+            {
+                Vector3 carPos = lastMbuxCarPos;
+                try
+                {
+                    if (lastMbuxCarHandle != -1 && Function.Call<bool>(Hash.DOES_ENTITY_EXIST, lastMbuxCarHandle))
+                    {
+                        carPos = Function.Call<Vector3>(Hash.GET_ENTITY_COORDS, lastMbuxCarHandle, false);
+                        lastMbuxCarPos = carPos;
+                    }
+                }
+                catch { }
+                Vector3 ppos = player.Position;
+                double dx = ppos.X - carPos.X;
+                double dy = ppos.Y - carPos.Y;
+                double dz = ppos.Z - carPos.Z;
+                double dist = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                if (dist <= 30.0)
+                {
+                    playOutside = true;
+                    outsideFactor = dist <= 4.0 ? 0.0 : (dist - 4.0) / 26.0;
+                }
+            }
+            if (playOutside)
+            {
+                music.StartOrResume();
+                Telemetry outside = new Telemetry
+                {
+                    Dt = Math.Min(Game.LastFrameTime, 0.1f),
+                    OutsideCar = true,
+                    OutsideCarFactor = outsideFactor
+                };
+                engine.Update(outside, music.Params, music.CurrentAnalysis, music.CurrentTimeSec, false);
+                music.Params.Fade = 1f;
+                return;
+            }
+            music.Params.Fade = 0f;
+            music.Pause();
             return;
         }
-        if (radioActive || manualPause) return;
+        if (radioActive || manualPause)
+        {
+            music.Params.Fade = 0f;
+            music.Pause();
+            return;
+        }
+        music.StartOrResume();
+        music.Params.Fade = 1f;
         double dt = Math.Min(Game.LastFrameTime, 0.1f);
         if (dt < 0.0005) dt = 0.016;
         Vector3 vel = Vector3.Zero;

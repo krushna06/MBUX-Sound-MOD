@@ -43,6 +43,8 @@ namespace GTASoundDrive
         public double SurfaceRoughness;
         public double SurfaceGrip;
         public bool OnWaterSurface;
+        public bool OutsideCar;
+        public double OutsideCarFactor;
         public double YawRateDegS;
         public double SteerAbsDeg;
         public double SteerSignedDeg;
@@ -448,7 +450,12 @@ namespace GTASoundDrive
             {
                 cutoff *= 0.62;
             }
-            cutoff = Clamp(cutoff, 500, 20000);
+            if (t.OutsideCar)
+            {
+                double outside = Clamp01(t.OutsideCarFactor);
+                cutoff *= (0.35 - 0.20 * outside);
+            }
+            cutoff = Clamp(cutoff, 350, 20000);
             double calmTrim = -CalmTrimDb * (1 - open);
             double detail =
                 0.30 * Clamp01(t.Throttle) +
@@ -470,7 +477,12 @@ namespace GTASoundDrive
                 20 * Math.Log10(BaseVolume) +
                 0.65 * curMid +
                 detailDb + calmTrim + duckDb + loudNorm;
-            targetGain = Clamp(targetGain, -18.0, 3.0);
+            if (t.OutsideCar)
+            {
+                double outside = Clamp01(t.OutsideCarFactor);
+                targetGain = 20 * Math.Log10(BaseVolume) - 8.0 - 18.0 * outside;
+            }
+            targetGain = Clamp(targetGain, -40.0, 3.0);
             if (!haveGain)
             {
                 gainDbState = targetGain;
@@ -491,17 +503,26 @@ namespace GTASoundDrive
             double cockpitLow = t.FirstPerson ? 1.5 : 0.0;
             double cockpitMid = t.FirstPerson ? 0.8 : 0.0;
             double cockpitHigh = t.FirstPerson ? -3.5 : 0.0;
+            if (t.OutsideCar)
+            {
+                double outside = Clamp01(t.OutsideCarFactor);
+                cockpitLow += -1.5 * outside;
+                cockpitMid += -0.5 * outside;
+                cockpitHigh += -5.0 - 3.0 * outside;
+            }
             p.LowShelfDb = (float)Clamp(curLow + 2.0 * inten + isoLow - bandDuckLow + cockpitLow, -12, 14);
             p.MidPeakDb = (float)Clamp(isoMid + 0.6 * inten - bandDuckMid + cockpitMid, -10, 8);
             p.HighShelfDb = (float)Clamp(curHigh + 2.5 * open + isoHigh - bandDuckHigh + cockpitHigh, -12, 14);
             p.LowpassHz = (float)cutoff;
-            p.Width = (float)Clamp((0.75 + 0.5 * inten + 0.20 * trafficPulse) * (t.FirstPerson ? 0.82 : 1.0), 0.5, 1.6);
+            double width = (0.75 + 0.5 * inten + 0.20 * trafficPulse) * (t.FirstPerson ? 0.82 : 1.0);
+            if (t.OutsideCar) width *= (0.55 - 0.20 * Clamp01(t.OutsideCarFactor));
+            p.Width = (float)Clamp(width, 0.35, 1.6);
             double turnSignal = Math.Abs(t.YawRateDegS) > 1.0 ? t.YawRateDegS
                                 : (Math.Abs(t.SteerSignedDeg) > 1.0 ? t.SteerSignedDeg : t.AccelLatG);
             double turnAmount = Clamp01(Math.Max(Math.Abs(t.YawRateDegS) / 55.0,
                                                  Math.Max(Math.Abs(t.SteerSignedDeg) / 35.0,
                                                           Math.Abs(t.AccelLatG) / 0.75)) * gate);
-            p.SideTilt = (float)Clamp(turnSignal >= 0 ? turnAmount : -turnAmount, -1, 1);
+            p.SideTilt = t.OutsideCar ? 0f : (float)Clamp(turnSignal >= 0 ? turnAmount : -turnAmount, -1, 1);
             p.DrumsGain = (float)drumsCur;
             p.BassGain = (float)bassCur;
             p.MusicGain = (float)musicCur;
